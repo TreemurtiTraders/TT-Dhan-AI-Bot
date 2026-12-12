@@ -1,0 +1,159 @@
+{
+  "strategy_name": "supertrend_macd_live",
+  "strategy_mode": "supertrend_macd",
+  "breaker": {
+    "length": 5,
+    "use_body": false
+  },
+  "paper_mode": true,
+  "paper": {
+    "slippage_pct": 0.25,
+    "apply_charges": true,
+    "brokerage_per_order": 20.0,
+    "stt_sell_pct": 0.15,
+    "exchange_txn_pct": 0.03553,
+    "sebi_per_crore": 10.0,
+    "stamp_buy_pct": 0.003,
+    "gst_pct": 18.0,
+    "journal_csv": true
+  },
+  "instrument": {
+    "symbol": "NIFTY",
+    "index_security_id": "13",
+    "index_exchange_segment": "IDX_I",
+    "index_instrument_type": "INDEX",
+    "lot_size": null,
+    "strike_step": 50
+  },
+  "timeframe_minutes": 5,
+  "indicators": {
+    "supertrend_length": 7,
+    "supertrend_multiplier": 3.0,
+    "macd_fast": 12,
+    "macd_slow": 26,
+    "macd_signal": 9
+  },
+  "risk": {
+    "stop_loss_pct": 20.0,
+    "target_pct": 40.0,
+    "reenter_on_reversal": false,
+    "sl_to_cost_pnl": 1500.0
+  },
+  "hedge": {
+    "enabled": false,
+    "offset_points": 300
+  },
+  "sizing": {
+    "base_lots": 1,
+    "lots_by_weekday": {},
+    "freeze_qty": 1800
+  },
+  "timing": {
+    "market_open": "09:15",
+    "no_new_entry_after": "15:00",
+    "force_close_time": "15:15",
+    "market_close": "15:30",
+    "candle_delay_seconds": 3,
+    "monitor_interval_seconds": 5
+  },
+  "dashboard": {
+    "enabled": true,
+    "host": "127.0.0.1",
+    "port": 8080,
+    "password": "",
+    "allow_controls": true,
+    "browser": "vscode"
+  },
+  "option_chain": {
+    "enabled": true,
+    "refresh_seconds": 15,
+    "strikes_each_side": 10,
+    "expiry": "nearest"
+  },
+  "telegram": {
+    "bot_token": "PUT_BOT_TOKEN_HERE",
+    "chat_id": "PUT_CHAT_ID_HERE",
+    "enabled": false
+  },
+  "accounts": [
+    {
+      "name": "main",
+      "enabled": true,
+      "client_id": "YOUR_DHAN_CLIENT_ID",
+      "access_token": "YOUR_24H_ACCESS_TOKEN",
+      "static_ip": "YOUR_EC2_ELASTIC_IP",
+      "lot_multiplier": 1
+    }
+  ],
+  "scanner": {
+    "min_gain_pct": 10.0,
+    "min_volume": 100000,
+    "top_n": 20,
+    "scan_seconds": 60,
+    "window_start": "11:00",
+    "window_end": "15:00",
+    "zigzag_pct": 1.0,
+    "leg_similarity": 0.6,
+    "sl_pct": 1.5,
+    "round_snap_pct": 1.0
+  },
+  "ui": {
+    "title": "Treemurti Bot",
+    "symbols": [
+      "GOLD",
+      "SILVER",
+      "CRUDEOIL"
+    ],
+    "indicator": "supertrend_macd",
+    "oi_filter": false,
+    "custom": [],
+    "require_coa_match": false
+  },
+  "multi": {
+    "enabled": true,
+    "live_trading": false
+  },
+  "stock_futures": {
+    "universe": "F&O STOCKS",
+    "top_n": 5,
+    "timeframe_minutes": 5,
+    "history_days": 10,
+    "lots": 1,
+    "max_positions": 3,
+    "one_trade_per_stock_per_day": true,
+    "no_new_entry_after": "14:45",
+    "force_close_time": "15:15",
+    "market_open": "09:15",
+    "market_close": "15:30",
+    "scan_start_after": "09:45",
+    "candle_delay_seconds": 5,
+    "monitor_interval_seconds": 15,
+    "rules": {
+      "entry_tf": 15,
+      "trend_tf": 60,
+      "min_score": 70,
+      "stop_atr": 1.2,
+      "target_atr": 2.4,
+      "min_reward_risk_ratio": 1.5,
+      "swing_lookback": 3,
+      "breakout_lookback": 10,
+      "ema_fast": 50,
+      "ema_slow": 200,
+      "rsi_length": 14,
+      "atr_length": 14,
+      "news_before_minutes": 30,
+      "news_after_minutes": 15,
+      "block_on_news_unavailable": false
+    },
+    "paper": {
+      "slippage_pct": 0.05,
+      "apply_charges": true,
+      "brokerage_per_order": 20.0,
+      "stt_sell_pct": 0.05,
+      "exchange_txn_pct": 0.00173,
+      "sebi_per_crore": 10.0,
+      "stamp_buy_pct": 0.002,
+      "gst_pct": 18.0
+    }
+  }
+}

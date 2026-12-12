@@ -1,0 +1,172 @@
+ही स्ट्रॅटेजी (rules_engine — Rule-Based Multi-TF Scoring (H1/M15)) तुमच्या बॉटमध्ये खालीलप्रमाणे काम करेल:
+
+१. मल्टी-टाइमफ्रेम डेटा (M15 + H1)
+प्रत्येक कॅन्डल क्लोज झाल्यावर (Engine.process_candle() आणि backtest_candles() दोन्हीमध्ये), बॉट बेस कॅन्डल्सपासून (उदा. 5m) 15-मिनिट (M15) आणि 1-तास (H1) कॅन्डल्स तयार करतो.
+फक्त पूर्ण झालेल्या (closed) M15/H1 कॅन्डल्स वापरल्या जातात (पुढील डेटाचा लूकअहेड होत नाही).
+लाइव्ह मोडमध्ये rules_engine मागील 30 दिवसांच्या कॅन्डल्स आणण्याचा प्रयत्न करतो, जेणेकरून H1 EMA50 / EMA200 आणि स्विंग लेव्हल्स अचूक तयार होतील.
+२. 100-पॉइंट स्कोअरिंग सिस्टीम (BUY आणि SELL दोन्ही बाजू)
+
+प्रत्येक कॅन्डलवर rules_engine.py BUY आणि SELL दोन्हीसाठी स्वतंत्र स्कोअर (0–100) काढतो:
+
+नियम	कमाल गुण	गुण कसे मिळतात
+H1 ट्रेंड अलाइनमेंट	30	किंमत विरुद्ध EMA50 / EMA200 संरेखित असेल + H1 trend_bias जुळला तर (दोन्ही = 30, एक = 15)
+M15 अलाइनमेंट	20	M15 trend_bias जुळला (+12) + किंमत विरुद्ध M15 EMA50 जुळली (+8)
+M15 RSI मोमेंटम	10	BUY: RSI 40–65 (+10), 65–72 (+5), >78 वर ट्रेड ब्लॉक.
+SELL: RSI 35–60 (+10), 28–35 (+5), <22 वर ट्रेड ब्लॉक
+की-लेव्हल लोकेशन	20	किंमत M15/H1 च्या Demand/Supply झोन (±0.5 ATR) मध्ये असेल, किंवा 38.2%–61.8% Fib पुलबॅक झोन (±0.25 ATR) मध्ये असेल
+कॅन्डल / स्ट्रक्चर ट्रिगर	20	M15/H1 वर Engulfing, Hammer / Shooting Star Pin Bar, Breakout, किंवा BOS (BULLISH_BOS / BEARISH_BOS) तयार झाला तर
+३. ट्रेड कधी लागतो (HIGH क्वालिटी फिल्टर)
+
+खालील सर्व अटी पूर्ण झाल्या तरच सिग्नल BULL किंवा BEAR होतो:
+
+BUY आणि SELL स्कोअर समान नसावेत.
+सर्वोत्तम स्कोअर >= min_score असावा (डिफॉल्ट 70).
+किमान एक ट्रिगर (engulfing / pin bar / breakout / BOS) तयार झालेला असावा.
+H1 ट्रेंड ट्रेडच्या विरोधात नसावा (trend_ok).
+RSI exhausted नसावा (BUY मध्ये > 78 किंवा SELL मध्ये < 22 नसावा).
+ATR-आधारित स्ट्रक्चरल स्टॉप/टार्गेटनुसार Risk:Reward >= min_reward_risk_ratio (डिफॉल्ट 1.5) असावा आणि हाय-इम्पॅक्ट न्यूज विंडो ब्लॉक नसावा.
+
+जर स्कोअर 70+ असेल पण ट्रिगर नसेल (किंवा RSI exhausted असेल), तर बॉट NEUTRAL राहतो आणि ट्रेड घेत नाही. लॉग्जमध्ये तुम्हाला प्रत्येक बारवर दिसेल: RULES ... BUY=... SELL=... quality=... patterns=... loc=....
+
+४. बॉटमध्ये ऑर्डर एक्झिक्युशन (Paper / Live / Backtest)
+सिग्नल BULL आल्यास बॉट ATM PE SELL करतो; BEAR आल्यास ATM CE SELL करतो (supertrend_macd आणि ssl_hybrid प्रमाणेच, engine.py आणि backtest.py मध्ये).
+डॅशबोर्डवर OI Filter चालू असल्यास Option Chain / COA फिल्टरही तपासला जातो.
+एक्झिट तुमच्या सेट केलेल्या risk.stop_loss_pct, risk.target_pct, SIGNAL_REVERSAL, आणि force_close_time नुसार होतो.
+५. कसे वापरावे आणि ट्यून करावे
+डॅशबोर्ड (Live/Paper): Indicator ड्रॉपडाऊनमध्ये Rule-Based Multi-TF Scoring (H1/M15) निवडा.
+बॅकटेस्ट: Backtest टॅबमध्ये Rule-Based Multi-TF Scoring (H1/M15) निवडा (किंवा CLI मध्ये --strategy rules_engine वापरा).
+सेटिंग्ज बदलण्यासाठी: config.py मधील rules_engine डिफॉल्ट्स (min_score, stop_atr, target_atr, min_reward_risk_ratio इ.) तुम्ही तुमच्या config.json मध्ये जोडून/बदलून वापरू शकता.
+hya option buy honar short
+
+सध्या या स्ट्रॅटेजीमध्ये (rules_engine) Option SHORT (SELL) होणार आहे:
+
+BULL सिग्नल आल्यावर: ATM PE SELL (SHORT) होईल (engine.py आणि backtest.py).
+BEAR सिग्नल आल्यावर: ATM CE SELL (SHORT) होईल.
+
+सध्या फक्त coa_ltp आणि day_low_breaker या दोन स्ट्रॅटेजी Option BUY (LONG) करतात, तर बाकी सर्व (supertrend_macd, ssl_hybrid, rules_engine, इ.) Option SELL (SHORT) करतात.
+
+जर तुम्हाला ही स्ट्रॅटेजी Option BUY (LONG — BULL वर CE BUY आणि BEAR वर PE BUY) करायची असेल, तर सांगा — मी ती तसे बदलून देतो.
+
+
+
+Analyzed prompts.py:L1-187
+Analyzed strategy_officer.py:L1-169
+Analyzed technical_analyst.py:L1-26
+Analyzed news_analyst.py:L1-30
+Analyzed mode_router.py:L120-199
+
+या बॉट इंजिनमध्ये **AI Strategy** ही **३-एजंट (Multi-Agent) सिस्टम** वर चालते ([prompts.py](file:///d:/Treemurti_Traders_algo_V9/MT5%20AI%20Bot/MT5%20AI%20Bot%20V1/app/agents/prompts.py), [strategy_officer.py](file:///d:/Treemurti_Traders_algo_V9/MT5%20AI%20Bot/MT5%20AI%20Bot%20V1/app/agents/strategy_officer.py), [mode_router.py](file:///d:/Treemurti_Traders_algo_V9/MT5%20AI%20Bot/MT5%20AI%20Bot%20V1/app/agents/mode_router.py)). यात `AI` आणि `HYBRID` असे दोन्ही मोड उपलब्ध आहेत.
+
+---
+
+### १) मुख्य ३ AI एजंट्स आणि त्यांची कामे
+
+प्रत्येक स्कॅन सायकलमध्ये प्रथम **Agent 1** आणि **Agent 2** समांतर (concurrently) चालतात, आणि नंतर **Agent 3** अंतिम निर्णय घेतो:
+
+1. **Agent 1 — News & Macro Analyst ([news_analyst.py](file:///d:/Treemurti_Traders_algo_V9/MT5%20AI%20Bot/MT5%20AI%20Bot%20V1/app/agents/news_analyst.py))**
+   - हा एजंट फक्त **Economic Calendar (High-Impact News)** तपासतो (किमती किंवा चार्ट अजिबात पाहत नाही).
+   - उच्च-प्रभावाची बातमी (High-Impact Event) जवळ असेल — साधारण **३० मिनिटे आधी किंवा १५ मिनिटे नंतर** — तर `avoid_trading = true` देतो.
+   - तसेच बाजाराचा **Sentiment** (`BULLISH`, `BEARISH`, `NEUTRAL`), `confidence` (0–100), आणि `risk_window` (`NONE`, `BEFORE_EVENT`, `DURING_EVENT`, `AFTER_EVENT`) ठरवतो.
+
+2. **Agent 2 — Technical Analyst ([technical_analyst.py](file:///d:/Treemurti_Traders_algo_V9/MT5%20AI%20Bot/MT5%20AI%20Bot%20V1/app/agents/technical_analyst.py))**
+   - हा एजंट **News पूर्णपणे दुर्लक्षित** करून फक्त **M15** (शेवटच्या ५ कॅन्डल्स + इंडिकेटर्स) आणि **H1** (शेवटच्या ३ कॅन्डल्स + इंडिकेटर्स) चे विश्लेषण करतो.
+   - यात **H1 trend context, M15 EMA alignment, RSI, Swing levels, Fibonacci retracement, Supply/Demand zones, आणि Candlestick/Breakout patterns** तपासले जातात.
+   - सर्व घटक स्पष्टपणे जुळत असतील तरच `setup_quality = "HIGH"` देतो, अन्यथा `MEDIUM` किंवा `LOW`.
+   - `suggested_direction` (`BUY` / `SELL` / `NONE`) आणि **M15 ATR च्या पटीत** Stop-Loss व Target अंतर सुचवतो.
+
+3. **Agent 3 — Chief Strategy Officer / CSO ([strategy_officer.py](file:///d:/Treemurti_Traders_algo_V9/MT5%20AI%20Bot/MT5%20AI%20Bot%20V1/app/agents/strategy_officer.py))**
+   - याला पुढील चारही गोष्टी दिल्या जातात:
+     1. News Analyst रिपोर्ट
+     2. Technical Analyst रिपोर्ट
+     3. Live `bid/ask`, spread, `M15 ATR`, आणि सध्याची Risk मर्यादा
+     4. मानवी मंजुरी मिळालेल्या पूर्वीच्या ट्रेडमधील **Approved Learning Notes** (जर असतील तर)
+   - यावरून CSO अंतिम Trade Proposal (`BUY`, `SELL`, किंवा `NONE`) तयार करतो.
+
+---
+
+### २) ट्रेड घेण्यासाठी अनिवार्य नियम आणि Python Guardrails (`enforce_strategy_rules`)
+
+AI ने जरी ट्रेड सुचवला तरी [strategy_officer.py](file:///d:/Treemurti_Traders_algo_V9/MT5%20AI%20Bot/MT5%20AI%20Bot%20V1/app/agents/strategy_officer.py#L55-L126) मधील Python कोड खालील नियम काटेकोरपणे तपासतो; एकही नियम मोडला तर ट्रेड आपोआप `NO_TRADE` होतो:
+
+- **HIGH Quality अनिवार्य:** Technical Analyst चा `setup_quality` फक्त `"HIGH"` असेल आणि दिशा `BUY` किंवा `SELL` असेल तरच ट्रेड मान्य होतो.
+- **News Block:** News Analyst ने `avoid_trading = true` दिले असल्यास ट्रेड रद्द होतो.
+- **News विरुद्ध Technical विरोधाभास:** जर ट्रेड `BUY` असेल आणि News sentiment `BEARISH` (confidence ≥ 70%) असेल — किंवा ट्रेड `SELL` असेल आणि News `BULLISH` (confidence ≥ 70%) असेल — तर ट्रेड रद्द होतो.
+- **योग्य किंमत क्रमवारी:**
+  - `BUY` साठी: `stop_loss < entry < take_profit` (Entry सध्याच्या `ask` जवळ)
+  - `SELL` साठी: `take_profit < entry < stop_loss` (Entry सध्याच्या `bid` जवळ)
+- **किमान Risk-to-Reward (R:R):** `abs(take_profit - entry) / abs(entry - stop_loss)` हे सेटिंगमधील `MIN_REWARD_RISK_RATIO` (डिफॉल्ट **1.5**) पेक्षा कमी असल्यास ट्रेड रद्द होतो.
+
+---
+
+### ३) `AI` मोड विरुद्ध `HYBRID` मोड ([mode_router.py](file:///d:/Treemurti_Traders_algo_V9/MT5%20AI%20Bot/MT5%20AI%20Bot%20V1/app/agents/mode_router.py))
+
+- **`ai` मोड:** प्रत्येक सिम्बॉलसाठी News, Technical आणि CSO हे तिन्ही एजंट्स थेट LLM (API) कॉल करतात.
+- **`hybrid` मोड (डिफॉल्ट):**
+  1. आधी मोफत **Rules Engine** चालते (० API कॉल).
+  2. जर News अडथळा नसेल **आणि** Rules ला `HIGH` quality setup मिळाला, तरच AI एजंट्सना विचारले जाते.
+  3. AI ने Rules च्या **त्याच दिशेने** (`BUY` किंवा `SELL`) संमती दिली तरच ट्रेड घेतला जातो.
+  4. `hybrid` मध्ये **Entry, SL आणि TP नेहमी Rules Engine चेच** वापरले जातात; आणि AI कॉल फेल झाल्यास किंवा AI ने संमती न दिल्यास ट्रेड घेतला जात नाही.
+
+---
+
+### ४) शेवटचा टप्पा — Risk Manager आणि Execution
+
+CSO मधून ट्रेड पास झाला तरी तो थेट ऑर्डरमध्ये जात नाही; आधी Python चा **Deterministic Risk Manager** ([risk_manager.py](file:///d:/Treemurti_Traders_algo_V9/MT5%20AI%20Bot/MT5%20AI%20Bot%20V1/app/risk/risk_manager.py)) खालील गोष्टी तपासतो:
+- एका ट्रेडवरची कमाल रिस्क (`RISK_PER_TRADE_PERCENT`, डिफॉल्ट `1.0%`) व लॉट साइज गणना
+- सर्व चालू पोझिशन्सची एकूण रिस्क (`MAX_TOTAL_OPEN_RISK_PERCENT`, डिफॉल्ट `3.0%`)
+- जास्तीत जास्त चालू पोझिशन्स (`MAX_OPEN_POSITIONS`, डिफॉल्ट `3`)
+- दैनंदिन कमाल तोटा मर्यादा (`MAX_DAILY_LOSS_PERCENT`, डिफॉल्ट `3.0%`)
+
+यानंतरच `TRADING_MODE` नुसार **Paper Executor** किंवा **Live MT5 Executor** मध्ये ट्रेड एग्झिक्युट होतो.
+
+
+
+
+
+**Option Selling** मध्ये **Theta Decay** तुमच्या बाजूने काम करतो, त्यामुळे मार्केट तुमच्या दिशेने गेले **किंवा तिथेच शांत (Sideways) राहिले** तरी नफा होतो — पण मोठा उलट स्पाइक (Gamma/News move) धोकादायक असतो. त्यासाठी खालील **६ मुख्य गोष्टी** कराव्या लागतील:
+
+---
+
+### १. ऑर्डर मॅपिंग (उलटा Option `SELL`)
+- Spot सिग्नलवरून विरुद्ध ऑप्शन विकला जातो:
+  - **`BULL` (`BUY`) सिग्नल → ATM / OTM `PE SELL` (`SHORT`)**
+  - **`BEAR` (`SELL`) सिग्नल → ATM / OTM `CE SELL` (`SHORT`)**
+- *(आपल्या बॉटमध्ये `rules_engine` आणि `rules_3m_15m` मध्ये हे आधीच सेट आहे.)*
+
+---
+
+### २. Key-Level Rejection आणि Pullback ला जास्त महत्त्व
+- Option Buying ला तात्काळ ब्रेकआउट लागतो; पण Option Selling मध्ये **Support/Resistance (Supply/Demand Zone) किंवा 38.2%–61.8% Fib पुलबॅकवरून मिळणारा Rejection (`Engulfing` / `Pin Bar`)** सर्वात चांगले काम करतो.
+- कारण योग्य लेव्हलवर `PE` किंवा `CE` विकल्यानंतर मार्केट तिथेच रेंगाळले तरी प्रीमियम वेगाने झिजतो.
+- **बदल:** ब्रेकआउटच्या मागे धावण्याऐवजी Key-Level जवळच्या रिजेक्शनला प्राधान्य द्यावे (आणि आधीच खूप लांब गेलेल्या मूव्हवर चेस करू नये).
+
+---
+
+### ३. Strike Selection आणि Hedge (`hedge.enabled`)
+- **Strike:** `ATM` किंवा **1–2 Step OTM** विकल्यास Win Rate वाढतो आणि अनावश्यक SL हिट कमी होतात.
+- **Hedge अनिवार्य ठेवा:** अनपेक्षित गॅप/स्पाइकपासून संरक्षण आणि कमी मार्जिनसाठी [config.py](file:///d:/Treemurti_Traders_algo_V9/Treemurti_Traders_algo%20V11/algo/config.py) मधील **`hedge.enabled: true`** आणि **`offset_points`** (उदा. NIFTY साठी `250–400` पॉईंट्स दूरचा OTM Buy Hedge) चालू ठेवणे खूप सुरक्षित ठरते.
+
+---
+
+### ४. कडक Stop-Loss, Target आणि `SL → Cost`
+- Option Selling मध्ये नफा मर्यादित (प्रीमियम शून्य होण्यापर्यंत) पण जोखीम मोठी असते, म्हणून SL कधीही ओपन ठेवू नये:
+  - **प्रीमियमवर SL/TGT:** साधारण **25%–35% SL** आणि **40%–60% Target** (किंवा Spot वर `1.5–2.0 ATR` Swing SL).
+  - **`sl_to_cost_pnl`:** नफा ठराविक रकमेपुढे गेल्यानंतर SL कॉस्टवर आणणारी सेटिंग (`sl_to_cost_pnl`) चालू ठेवावी.
+  - **`SIGNAL_REVERSAL`:** H1/M15 ट्रेंड उलटल्यास ताबडतोब एक्झिट ठेवल्यास मोठे लॉसेस टळतात.
+
+---
+
+### ५. OI Filter / COA आणि News Window (अत्यावश्यक)
+- **OI Filter (`ui.oi_filter`):** Option Selling साठी **Open Interest (Support/Resistance)** खूप महत्त्वाचा असतो — जास्त Put OI सपोर्टखाली `PE SELL` आणि Call OI रेझिस्टन्सवर `CE SELL` केल्यास अचूकता वाढते.
+- **News / Event Block:** `RuleNewsAnalyst` मधील High-Impact News विंडो (`news_before_minutes` / `news_after_minutes`) नक्की ऑन ठेवावी, कारण बातमीच्या वेळी Option Selling मध्ये मोठा Gamma स्पाइक येऊ शकतो.
+- **Timing:** `no_new_entry_after` (`15:00`) आणि `force_close_time` (`15:15`) पाळावे जेणेकरून ओव्हरनाईट गॅप रिस्क राहणार नाही.
+
+---
+
+### ६. AI / Hybrid मोड (MT5 AI Bot प्रमाणे) वापरायची असल्यास
+- **Technical Analyst (Agent 2):** *"Prioritize H1 trend protection and M15 Supply/Demand or Fib pullback rejections; avoid selling options during tight low-ATR compression right before a breakout."*
+- **CSO / Risk (`enforce_strategy_rules`):** Option Selling मध्ये Win Rate जास्त असल्यामुळे `min_reward_risk_ratio` **`1.2`–`1.5`** पुरेसा असतो, पण **Max Daily Loss** आणि **Max Open Positions** मर्यादा कडक ठेवाव्या लागतात.
+
+---
+
+जर तुम्हाला आपल्या **`rules_engine`** / **`rules_3m_15m`** (Option SELL) मध्ये **OTM Strike Offset**, **Rejection-priority scoring**, किंवा **Spot-ATR SL** यापैकी काही सुधारणा थेट कोडमध्ये जोडून हव्या असतील, तर सांगा — मी त्या जोडून देतो.
