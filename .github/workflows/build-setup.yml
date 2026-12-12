@@ -1,0 +1,45 @@
+name: Build Setup.exe
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Safety check - config.json must not contain real tokens
+        shell: bash
+        run: |
+          if grep -qE 'eyJ[A-Za-z0-9_-]{20,}|[0-9]{8,10}:[A-Za-z0-9_-]{30,}' config.json; then
+            echo "config.json contains a real Dhan/Telegram token. Replace it with the placeholders and push again."; exit 1
+          fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install libraries + PyInstaller
+        shell: cmd
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+      - name: Build exe folder (3 programs)
+        shell: cmd
+        run: |
+          pyinstaller --noconfirm --clean Treemurti_Algo.spec
+          if not exist dist\Treemurti_Algo\logs mkdir dist\Treemurti_Algo\logs
+          if not exist dist\Treemurti_Algo\data mkdir dist\Treemurti_Algo\data
+          copy /y config.json dist\Treemurti_Algo\config.json
+          copy /y data\exclude.txt dist\Treemurti_Algo\data\exclude.txt >nul 2>nul
+          copy /y data\universe.csv.example dist\Treemurti_Algo\data\universe.csv.example >nul 2>nul
+          copy /y INSTALL_README_MARATHI.md dist\Treemurti_Algo\ >nul 2>nul
+          exit /b 0
+      - name: Install Inno Setup
+        shell: cmd
+        run: choco install innosetup -y --no-progress
+      - name: Compile installer
+        shell: cmd
+        run: '"%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" setup\Treemurti_Setup.iss'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Treemurti_Algo_Setup
+          path: installer_output/Treemurti_Algo_Setup.exe
